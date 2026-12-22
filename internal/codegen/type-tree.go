@@ -65,8 +65,7 @@ func render(root map[string]interface{}) string {
 	sort.Strings(keys)
 	for _, k := range keys {
 		v := root[k]
-		b.WriteString(k)
-		b.WriteString(": ")
+		fmt.Fprintf(&b, "%q: ", k)
 		if sub, ok := v.(map[string]interface{}); ok {
 			b.WriteString(render(sub))
 		} else {

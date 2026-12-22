@@ -1,0 +1,13 @@
+syntax = "proto3";
+
+package testdata.local.v3;
+
+enum Mode {
+  MODE_UNSPECIFIED = 0;
+  MODE_READY = 1;
+}
+
+message Credentials {
+  Mode mode = 1;
+  Credentials child = 2;
+}

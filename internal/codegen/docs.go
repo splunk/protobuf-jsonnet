@@ -81,26 +81,42 @@ var enumDocTemplate = htmlTemplateFor("enum", `
 
 <pre class='example'>
 local types = import 'types.libsonnet';
-types.{{.Object.QualifiedName}}.{{.Object.NameForFirstValue}}
+{{.TypeReference}}
 </pre>
 
 {{template "footer"}}
 `)
 
 type enumTemplateData struct {
-	TypeLinkMap *typeLinkMap
-	Object      model.Type
+	TypeLinkMap   *typeLinkMap
+	Object        model.Type
+	TypeReference string
 }
 
 func (c *CodeGenerator) generateEnumDocs(e *model.Enum, typeLinks *typeLinkMap) *pluginpb.CodeGeneratorResponse_File {
+	qualifiedValue := e.QualifiedName() + "." + e.NameForFirstValue()
+	ref, err := formatJsonnet(jsonnetTypeReference(qualifiedValue), formatter.DefaultOptions())
+	if err != nil {
+		panic(err)
+	}
 	content := mustGenerateFile(enumDocTemplate, enumTemplateData{
-		TypeLinkMap: typeLinks,
-		Object:      e,
+		TypeLinkMap:   typeLinks,
+		Object:        e,
+		TypeReference: strings.TrimSpace(ref),
 	})
 	return &pluginpb.CodeGeneratorResponse_File{
 		Name:    proto.String(docPath + "/" + filePathForType(e) + ".html"),
 		Content: proto.String(content),
 	}
+}
+
+func jsonnetTypeReference(qualifiedName string) string {
+	var ref strings.Builder
+	ref.WriteString("types")
+	for _, name := range strings.Split(qualifiedName, ".") {
+		fmt.Fprintf(&ref, "[%q]", name)
+	}
+	return ref.String()
 }
 
 func (c *CodeGenerator) fieldExample(fld *model.Field) string {
@@ -121,11 +137,11 @@ func (c *CodeGenerator) fieldExample(fld *model.Field) string {
 		fld.TypeName() == "google.protobuf.UInt64Value":
 		return "1"
 	case fld.FieldType() == model.FieldTypeMessage:
-		return fmt.Sprintf("_m_(types.%s)", fld.TypeName())
+		return fmt.Sprintf("_m_(%s)", jsonnetTypeReference(fld.TypeName()))
 	case fld.FieldType() == model.FieldTypeEnum:
 		t := c.TypeMap[fld.TypeName()]
 		e := t.GetEnum()
-		return fmt.Sprintf("_e_(types.%s.%s)", fld.TypeName(), e.NameForFirstValue())
+		return fmt.Sprintf("_e_(%s)", jsonnetTypeReference(fld.TypeName()+"."+e.NameForFirstValue()))
 	default:
 		return "1"
 	}
@@ -133,10 +149,13 @@ func (c *CodeGenerator) fieldExample(fld *model.Field) string {
 
 var linkRegex = regexp.MustCompile(`_([me])_\((.+?)\)`)
 
+// Convert bracket access back to dotted Protobuf names for doc link lookup.
+var quotedTypeComponent = regexp.MustCompile(`\[['"]([A-Za-z0-9_]+)['"]\]`)
+
 func (c *CodeGenerator) messageExampleHTML(m *model.Message, tlm *typeLinkMap) (string, error) {
 	var example bytes.Buffer
 	example.WriteString(fmt.Sprintf("local types = import '%s';\n\n", typesFile))
-	example.WriteString(fmt.Sprintf("types.%s", m.QualifiedName()))
+	example.WriteString(jsonnetTypeReference(m.QualifiedName()))
 	for _, field := range m.Fields() {
 		example.WriteString("\n    ")
 		example.WriteString(".")
@@ -166,7 +185,7 @@ func (c *CodeGenerator) messageExampleHTML(m *model.Message, tlm *typeLinkMap) (
 		parts := linkRegex.FindStringSubmatch(matched)
 		what := parts[1]
 		name := parts[2]
-		qName := strings.TrimPrefix(name, "types.")
+		qName := strings.TrimPrefix(quotedTypeComponent.ReplaceAllString(name, ".$1"), "types.")
 		if what == "e" {
 			pos := strings.LastIndex(qName, ".")
 			qName = qName[:pos]
