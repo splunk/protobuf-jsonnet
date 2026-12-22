@@ -9,67 +9,39 @@ jobs:
     name: Build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/setup-go@v3
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version: stable
-        id: go
-      - uses: actions/checkout@v3
-      - uses: actions/cache@v2
-        with:
-          # In order:
-          # * Module download cache
-          # * Build cache (Linux)
-          # * Build cache (Mac)
-          # * Build cache (Windows)
-          path: |
-            ~/go/pkg/mod
-            ~/.cache/go-build
-            ~/Library/Caches/go-build
-            %LocalAppData%\go-build
-          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
-          restore-keys: |
-            ${{ runner.os }}-go-
-        id: cache
+          cache-dependency-path: go.sum
       - name: Install Protoc
-        uses: arduino/setup-protoc@v1
+        uses: arduino/setup-protoc@v3.0.0
         with:
           version: "3.x"
       - name: Build & test
         run: make local
       #- uses: codecov/codecov-action@v2
-      - name: goreleaser
-        uses: goreleaser/goreleaser-action@v4
+      - name: Build release snapshot
+        uses: goreleaser/goreleaser-action@v7.3.0
         with:
-          args: release --snapshot --skip-publish --rm-dist
+          # The release configuration uses GoReleaser v1 fields.
+          version: v1.26.2
+          args: release --snapshot --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   build-windows:
     name: Build(Windows)
     runs-on: windows-latest
     steps:
-      - uses: actions/setup-go@v3
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version: stable
-        id: go
-      - uses: actions/checkout@v3
-      - uses: actions/cache@v2
-        with:
-          # In order:
-          # * Module download cache
-          # * Build cache (Linux)
-          # * Build cache (Mac)
-          # * Build cache (Windows)
-          path: |
-            ~/go/pkg/mod
-            ~/.cache/go-build
-            ~/Library/Caches/go-build
-            %LocalAppData%\go-build
-          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
-          restore-keys: |
-            ${{ runner.os }}-go-
-        id: cache
+          cache-dependency-path: go.sum
       - name: Install Protoc
-        uses: arduino/setup-protoc@v1
+        uses: arduino/setup-protoc@v3.0.0
         with:
           version: "3.x"
       - name: Build & test
